@@ -1,0 +1,70 @@
+name: Release
+
+# Single entry point for tagged releases: the full CI suite must pass before
+# any platform build runs or uploads to the GitHub Release.
+#
+# The CLI and the desktop app are released independently:
+# - `cli-vX.Y.Z` builds the Linux `lanius` archives (crates/lanius-cli).
+# - `desktop-vX.Y.Z` builds the macOS and Windows apps (crates/lanius-gui).
+# The tag's version must match that crate's Cargo.toml `version`.
+
+on:
+  push:
+    tags:
+      - "cli-v*.*.*"
+      - "desktop-v*.*.*"
+
+permissions:
+  contents: write
+
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  check-version:
+    name: Check tag matches Cargo.toml
+    runs-on: ubuntu-latest
+    outputs:
+      product: ${{ steps.check.outputs.product }}
+    steps:
+      - uses: actions/checkout@v7
+      - id: check
+        run: |
+          set -euo pipefail
+          TAG="${GITHUB_REF_NAME}"
+          case "$TAG" in
+            cli-v*)     PRODUCT=cli;     CRATE=lanius-cli; VERSION="${TAG#cli-v}" ;;
+            desktop-v*) PRODUCT=desktop; CRATE=lanius-gui; VERSION="${TAG#desktop-v}" ;;
+            *) echo "::error::unrecognized release tag ${TAG}"; exit 1 ;;
+          esac
+          CRATE_VERSION=$(grep -m1 '^version' "crates/${CRATE}/Cargo.toml" | sed -E 's/version = "(.*)"/\1/')
+          if [ "$VERSION" != "$CRATE_VERSION" ]; then
+            echo "::error::tag ${TAG} does not match crates/${CRATE}/Cargo.toml version ${CRATE_VERSION}"
+            exit 1
+          fi
+          echo "product=${PRODUCT}" >> "$GITHUB_OUTPUT"
+
+  ci:
+    needs: check-version
+    uses: ./.github/workflows/ci.yml
+    permissions:
+      contents: read
+
+  linux:
+    needs: [check-version, ci]
+    if: needs.check-version.outputs.product == 'cli'
+    uses: ./.github/workflows/linux-build.yml
+    secrets: inherit
+
+  macos:
+    needs: [check-version, ci]
+    if: needs.check-version.outputs.product == 'desktop'
+    uses: ./.github/workflows/macos-build.yml
+    secrets: inherit
+
+  windows:
+    needs: [check-version, ci]
+    if: needs.check-version.outputs.product == 'desktop'
+    uses: ./.github/workflows/windows-build.yml
+    secrets: inherit
