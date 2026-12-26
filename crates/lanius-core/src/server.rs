@@ -317,8 +317,9 @@ impl HttpBody for SlotBody {
 // rejected or failed requests show up in the default `info` log output
 // (tower-http's `TraceLayer` only logs requests at DEBUG and never logs 4xx).
 // 5xx responses are logged at ERROR, 4xx at WARN, except 404 (unknown
-// routes such as `/favicon.ico` probes), which is DEBUG noise. The detail
-// extension is removed before the response leaves the server.
+// routes such as `/favicon.ico` probes) and the MCP gateway's expected 405
+// for `GET /mcp` (see `is_mcp_stream_probe`), which are DEBUG noise. The
+// detail extension is removed before the response leaves the server.
 async fn failed_response_log_middleware(request: Request<Body>, next: Next) -> Response {
     let method = request.method().clone();
     let path = request.uri().path().to_owned();
@@ -345,12 +346,21 @@ async fn failed_response_log_middleware(request: Request<Body>, next: Next) -> R
     let code = status.as_u16();
     if status.is_server_error() {
         tracing::error!(status = code, latency_ms, error = %detail, "{method} {path} failed");
-    } else if status == StatusCode::NOT_FOUND {
+    } else if status == StatusCode::NOT_FOUND || is_mcp_stream_probe(&method, &path, status) {
         tracing::debug!(status = code, latency_ms, error = %detail, "{method} {path} rejected");
     } else {
         tracing::warn!(status = code, latency_ms, error = %detail, "{method} {path} rejected");
     }
     response
+}
+
+// MCP Streamable HTTP clients open the optional server-to-client SSE stream
+// with `GET /mcp` after initializing; the gateway offers none and answers
+// 405 as the spec allows, so this is expected traffic, not a client error.
+fn is_mcp_stream_probe(method: &Method, path: &str, status: StatusCode) -> bool {
+    status == StatusCode::METHOD_NOT_ALLOWED
+        && method == Method::GET
+        && (path == "/mcp" || path.starts_with("/mcp/"))
 }
 
 // Upper bound for buffering an error body just to log it.
@@ -1361,6 +1371,38 @@ mod tests {
         assert!(
             !logs.lines().iter().any(|line| line.starts_with("WARN")),
             "404 must not be a warning: {:?}",
+            logs.lines()
+        );
+    }
+
+    #[tokio::test]
+    async fn mcp_stream_probe_405_is_debug_only() {
+        let not_allowed = || async { StatusCode::METHOD_NOT_ALLOWED };
+        let router = Router::new()
+            .route("/mcp", get(not_allowed))
+            .route("/mcp/{server}", get(not_allowed))
+            .route("/other", get(not_allowed));
+
+        for path in ["/mcp", "/mcp/context7"] {
+            let (response, logs) =
+                run_logged(router.clone(), request(Method::GET, path, Body::empty())).await;
+            assert_eq!(response.status(), StatusCode::METHOD_NOT_ALLOWED);
+            assert!(
+                logs.has("DEBUG", &[&format!("GET {path} rejected")]),
+                "{:?}",
+                logs.lines()
+            );
+            assert!(
+                !logs.lines().iter().any(|line| line.starts_with("WARN")),
+                "GET {path} 405 must not be a warning: {:?}",
+                logs.lines()
+            );
+        }
+
+        let (_, logs) = run_logged(router, request(Method::GET, "/other", Body::empty())).await;
+        assert!(
+            logs.has("WARN", &["GET /other rejected"]),
+            "other 405s stay warnings: {:?}",
             logs.lines()
         );
     }
