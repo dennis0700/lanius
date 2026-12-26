@@ -82,6 +82,8 @@ pub(crate) async fn run(settings: Settings, config_path: Option<PathBuf>) -> Res
     handle.shutdown().await.map_err(|e| anyhow!("{e}"))
 }
 
+// Windows has no SIGHUP, so `Reload` is only produced on Unix.
+#[cfg_attr(not(unix), allow(dead_code))]
 enum Signal {
     Shutdown,
     Reload,
