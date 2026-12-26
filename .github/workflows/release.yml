@@ -1,8 +1,9 @@
 name: Release
 
-# Single entry point for tagged releases. The platform builds run alongside
-# CI; the GitHub Release is only created once both have passed, so a failed
-# check never leaves a half-published release behind.
+# Single entry point for tagged releases. The platform builds start right
+# away, while `ci-status` confirms CI passed for the tagged commit (see that
+# job). The GitHub Release is only created once both have passed, so a
+# failed check never leaves a half-published release behind.
 #
 # The CLI and the desktop app are released independently:
 # - `cli-vX.Y.Z` builds the Linux CLI archives (crates/lanius-cli).
@@ -50,8 +51,60 @@ jobs:
           echo "product=${PRODUCT}" >> "$GITHUB_OUTPUT"
           echo "version=${VERSION}" >> "$GITHUB_OUTPUT"
 
+  # Reuses the CI result from the push to main for this exact commit
+  # instead of running the whole suite again: waits if that run is still
+  # going, stops the release if it failed, and only falls back to running
+  # CI here when there is no usable run (a docs-only commit that CI's
+  # `paths-ignore` skipped, a tag on a commit that isn't on main, or a run
+  # cancelled by a newer push).
+  ci-status:
+    name: Check CI result on main
+    runs-on: ubuntu-latest
+    permissions:
+      actions: read
+    outputs:
+      run-ci: ${{ steps.status.outputs.run-ci }}
+    steps:
+      - id: status
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          # Polls every 30s for up to 60 minutes.
+          for _ in $(seq 120); do
+            RUN=$(gh api "repos/${GITHUB_REPOSITORY}/actions/workflows/ci.yml/runs?head_sha=${GITHUB_SHA}&branch=main&event=push&per_page=1" \
+              --jq '.workflow_runs[0] // empty | "\(.status) \(.conclusion // "none") \(.html_url)"')
+            if [ -z "$RUN" ]; then
+              echo "No CI run on main for ${GITHUB_SHA}; running CI in this release instead."
+              echo "run-ci=true" >> "$GITHUB_OUTPUT"
+              exit 0
+            fi
+            read -r STATUS CONCLUSION URL <<<"$RUN"
+            if [ "$STATUS" != completed ]; then
+              echo "CI on main is ${STATUS}, waiting: ${URL}"
+              sleep 30
+              continue
+            fi
+            case "$CONCLUSION" in
+              success)
+                echo "CI on main already passed for this commit: ${URL}"
+                echo "run-ci=false" >> "$GITHUB_OUTPUT"
+                exit 0 ;;
+              cancelled)
+                echo "CI on main was cancelled; running CI in this release instead: ${URL}"
+                echo "run-ci=true" >> "$GITHUB_OUTPUT"
+                exit 0 ;;
+              *)
+                echo "::error::CI on main ended with '${CONCLUSION}' for this commit: ${URL}"
+                exit 1 ;;
+            esac
+          done
+          echo "::error::timed out waiting for CI on main"
+          exit 1
+
   ci:
-    needs: check-version
+    needs: [check-version, ci-status]
+    if: needs.ci-status.outputs.run-ci == 'true'
     uses: ./.github/workflows/ci.yml
     with:
       scope: ${{ needs.check-version.outputs.product }}
@@ -73,12 +126,14 @@ jobs:
 
   publish:
     name: Publish GitHub Release
-    needs: [check-version, ci, linux, macos, windows]
-    # The skipped platform builds (e.g. linux on a desktop tag) would
-    # otherwise skip this job too; require everything else to have passed.
+    needs: [check-version, ci-status, ci, linux, macos, windows]
+    # The skipped jobs (`ci` when main already passed, `linux` on a desktop
+    # tag, ...) would otherwise skip this job too; require everything that
+    # did run to have passed.
     if: >-
       !cancelled()
-      && needs.ci.result == 'success'
+      && needs.ci-status.result == 'success'
+      && (needs.ci.result == 'success' || needs.ci.result == 'skipped')
       && !contains(needs.*.result, 'failure')
       && !contains(needs.*.result, 'cancelled')
     runs-on: ubuntu-latest
