@@ -612,6 +612,9 @@ for line in sys.stdin:
                 .expect("probe")
                 .port()
         };
+        // A probed port is released before the gateway binds it, so a test
+        // running in parallel can take it first; retry with a fresh one.
+        let in_use = |e: &str| e.contains("Address already in use");
         let mut app = AppConfig {
             proxy_api_key: "test-key".to_string(),
             auth_method: AuthMethod::ApiKey,
@@ -623,7 +626,17 @@ for line in sys.stdin:
         app.mcp.servers.insert("one".into(), server.clone());
 
         let mut mgr = ServerManager::new(LogBuffer::new());
-        mgr.start(&app).await.expect("start");
+        let mut attempts = 0;
+        loop {
+            match mgr.start(&app).await {
+                Ok(_) => break,
+                Err(e) if in_use(&e) && attempts < 5 => {
+                    attempts += 1;
+                    app.server_port = free_port();
+                }
+                Err(e) => panic!("start: {e:?}"),
+            }
+        }
         let client = reqwest::Client::new();
         let rpc =
             |port: u16, key: &'static str, session: Option<String>, body: serde_json::Value| {
@@ -672,9 +685,16 @@ for line in sys.stdin:
 
         // Add a server and move the port: the session and process survive.
         let old_port = app.server_port;
-        app.server_port = free_port();
         app.mcp.servers.insert("two".into(), server);
-        let summary = mgr.reload(&app).await.expect("reload");
+        let mut attempts = 0;
+        let summary = loop {
+            app.server_port = free_port();
+            match mgr.reload(&app).await {
+                Ok(summary) => break summary,
+                Err(e) if in_use(&e) && attempts < 5 => attempts += 1,
+                Err(e) => panic!("reload: {e:?}"),
+            }
+        };
         assert_eq!(summary.added, ["two"]);
         assert_eq!(mgr.get_status().port, Some(app.server_port));
         assert_ne!(app.server_port, old_port);
