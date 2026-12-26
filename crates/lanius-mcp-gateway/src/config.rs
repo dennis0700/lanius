@@ -1,7 +1,7 @@
 //! MCP gateway configuration: global timeouts plus the `servers` map.
 //!
 //! The gateway has no config file of its own. The embedding application
-//! (the Lanius desktop app) stores a [`Config`] inside its own settings and
+//! (the Lanius desktop app or CLI) stores a [`Config`] inside its own settings and
 //! hands it to [`crate::Hub::new`] / [`crate::Hub::reload`]. Listening and
 //! authentication are also the embedder's job: the routes from
 //! [`crate::router`] are merged into the Lanius gateway and protected by its

@@ -35,9 +35,37 @@ docker run -d --name lanius -p 18000:18000 \
 curl -fsS http://127.0.0.1:18000/health
 ```
 
-All configuration is through environment variables; see
-[configuration.md](configuration.md). Put `PROXY_API_KEY` and credentials in
-an `--env-file` rather than on the command line in shared environments.
+Configure it with environment variables (see
+[configuration.md](configuration.md)), a config file, or both. Put
+`PROXY_API_KEY` and credentials in an `--env-file` rather than on the command
+line in shared environments.
+
+### Config file and MCP
+
+To use a config file in the desktop app's `config.json` format (required for
+the MCP gateway), mount it read-only and point `LANIUS_CONFIG` at it.
+Environment variables still override the file:
+
+```sh
+docker run -d --name lanius -p 18000:18000 \
+  -v "$PWD/config.json:/etc/lanius/config.json:ro" \
+  -e LANIUS_CONFIG=/etc/lanius/config.json \
+  lanius
+
+docker kill -s HUP lanius   # re-read the file after editing it
+```
+
+The image is distroless: it has no shell, `npx`, `uvx` or Python, so MCP
+servers with a `command` cannot start in it. Remote servers (`url`) work. For
+local commands, build your own image on a base that has those tools and copy
+`/usr/local/bin/lanius` into it, or run the CLI on the host with the
+[systemd user service](deployment.md), which can use the host's tools and
+project directories.
+
+A bind-mounted single file keeps pointing at the original inode, so editors
+that save by replacing the file (most do) leave the container seeing the old
+content. Mount the containing directory instead if you plan to edit it in
+place and reload.
 
 ## Kubernetes
 
@@ -67,6 +95,37 @@ pod restart starts from the stale token. If you need this path, mount the file
 from a writable PersistentVolume, run a single replica, and keep
 `readOnlyRootFilesystem` (the volume itself is writable). Several replicas
 refreshing the same refresh token can invalidate each other.
+
+### Config file and MCP
+
+To use a config file, put `config.json` in a Secret (or ConfigMap, if it
+holds no credentials), mount it as a directory, and set `LANIUS_CONFIG`:
+
+```yaml
+          env:
+            - name: LANIUS_CONFIG
+              value: /etc/lanius/config.json
+          volumeMounts:
+            - name: config
+              mountPath: /etc/lanius
+              readOnly: true
+      volumes:
+        - name: config
+          secret:
+            secretName: lanius-config   # key: config.json
+```
+
+Don't use `subPath`: such mounts never receive updates. With a directory
+mount, Kubernetes updates the file some time after the Secret changes, but
+Lanius only re-reads it on SIGHUP, and the distroless image has no `kill` to
+run through `kubectl exec`. Apply changes with
+`kubectl rollout restart deployment/lanius`.
+
+MCP sessions and the processes behind them live in memory in one pod. With
+more than one replica, a client's requests must keep reaching the same pod
+(sticky sessions on the `Mcp-Session-Id` header), or clients get `404` and
+re-initialize repeatedly. Run a single replica if you serve `/mcp`. The
+image limitations for local MCP commands described above also apply.
 
 ### Other notes
 

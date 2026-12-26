@@ -33,8 +33,24 @@ docker run -d --name lanius -p 18000:18000 \
 curl -fsS http://127.0.0.1:18000/health
 ```
 
-所有配置都通过环境变量完成，见 [configuration.md](configuration.md)。在共享环境中，
-请把 `PROXY_API_KEY` 和凭据放进 `--env-file`，不要写在命令行上。
+可以通过环境变量（见 [configuration.md](configuration.md)）、配置文件或两者结合进行配置。在共享环境中，请把 `PROXY_API_KEY` 和凭据放进 `--env-file`，不要写在命令行上。
+
+### 配置文件与 MCP
+
+要使用与桌面应用 `config.json` 格式相同的配置文件（MCP 网关必须通过它配置），以只读方式挂载该文件，并让 `LANIUS_CONFIG` 指向它。环境变量仍会覆盖文件中的值：
+
+```sh
+docker run -d --name lanius -p 18000:18000 \
+  -v "$PWD/config.json:/etc/lanius/config.json:ro" \
+  -e LANIUS_CONFIG=/etc/lanius/config.json \
+  lanius
+
+docker kill -s HUP lanius   # 修改文件后重新读取
+```
+
+该镜像基于 distroless，没有 shell、`npx`、`uvx` 或 Python，因此使用 `command` 的 MCP 服务器无法在其中启动，远程服务器（`url`）可以正常使用。如需本地命令，请在带有这些工具的基础镜像上自行构建，并把 `/usr/local/bin/lanius` 复制进去；或者在宿主机上用 [systemd 用户服务](deployment.md) 运行 CLI，直接使用宿主机的工具和项目目录。
+
+绑定挂载单个文件时，容器始终指向原来的 inode。大多数编辑器保存时会替换文件，容器看到的仍是旧内容。如果打算原地修改并重载，请改为挂载文件所在的目录。
 
 ## Kubernetes
 
@@ -60,6 +76,28 @@ Secret 卷是只读的，写入会失败（日志为 `failed to persist refreshe
 pod 重启后又会从旧 token 开始。如果必须用这种方式，请从可写的 PersistentVolume 挂载该文件、
 只运行一个副本，并保留 `readOnlyRootFilesystem`（卷本身可写）。多个副本刷新同一个
 refresh token 可能会互相使对方失效。
+
+### 配置文件与 MCP
+
+要使用配置文件，把 `config.json` 放进 Secret（不含凭据时也可以用 ConfigMap），以目录形式挂载，并设置 `LANIUS_CONFIG`：
+
+```yaml
+          env:
+            - name: LANIUS_CONFIG
+              value: /etc/lanius/config.json
+          volumeMounts:
+            - name: config
+              mountPath: /etc/lanius
+              readOnly: true
+      volumes:
+        - name: config
+          secret:
+            secretName: lanius-config   # 键名：config.json
+```
+
+不要使用 `subPath`，这种挂载永远收不到更新。以目录挂载时，Secret 修改后 Kubernetes 会在一段时间后更新文件，但 Lanius 只在收到 SIGHUP 时重新读取，而 distroless 镜像中没有可通过 `kubectl exec` 执行的 `kill`。请用 `kubectl rollout restart deployment/lanius` 应用修改。
+
+MCP 会话及其背后的进程都保存在单个 pod 的内存中。运行多个副本时，同一客户端的请求必须始终到达同一个 pod（按 `Mcp-Session-Id` 请求头做会话保持），否则客户端会收到 `404` 并反复重新初始化。如果要提供 `/mcp`，请只运行一个副本。上文关于本地 MCP 命令的镜像限制同样适用。
 
 ### 其他说明
 

@@ -322,7 +322,25 @@ impl Config {
     /// assert!(!cfg.region.is_empty());
     /// ```
     pub fn from_env() -> Self {
-        let d = Self::default();
+        Self::default().overlay_env()
+    }
+
+    /// Like [`Config::from_env`], but starts from `self` instead of
+    /// [`Config::default`]: every recognized environment variable that is set
+    /// replaces the corresponding field, everything else is kept. Used by the
+    /// CLI to let environment variables override its config file.
+    ///
+    /// # Examples
+    ///
+    /// ```
+    /// use lanius_core::Config;
+    ///
+    /// let base = Config { region: "eu-central-1".into(), ..Default::default() };
+    /// let cfg = base.overlay_env();
+    /// assert!(!cfg.region.is_empty());
+    /// ```
+    pub fn overlay_env(self) -> Self {
+        let d = self;
 
         Self {
             server_host: env_string("SERVER_HOST").unwrap_or(d.server_host),
@@ -333,19 +351,23 @@ impl Config {
             max_request_body_bytes: env_parse("MAX_REQUEST_BODY_BYTES")
                 .unwrap_or(d.max_request_body_bytes),
 
-            vpn_proxy_url: env_string("VPN_PROXY_URL"),
+            vpn_proxy_url: env_string("VPN_PROXY_URL").or(d.vpn_proxy_url),
 
-            kiro_api_key: env_string("KIRO_API_KEY"),
-            refresh_token: env_string("REFRESH_TOKEN"),
-            profile_arn: env_string("PROFILE_ARN"),
+            kiro_api_key: env_string("KIRO_API_KEY").or(d.kiro_api_key),
+            refresh_token: env_string("REFRESH_TOKEN").or(d.refresh_token),
+            profile_arn: env_string("PROFILE_ARN").or(d.profile_arn),
             region: env_string("KIRO_REGION").unwrap_or(d.region),
-            kiro_creds_file: env_string("KIRO_CREDS_FILE").map(expand_tilde),
-            kiro_cli_db_file: env_string("KIRO_CLI_DB_FILE").map(expand_tilde),
-            sqlite_readonly: env_bool("SQLITE_READONLY", false),
+            kiro_creds_file: env_string("KIRO_CREDS_FILE")
+                .map(expand_tilde)
+                .or(d.kiro_creds_file),
+            kiro_cli_db_file: env_string("KIRO_CLI_DB_FILE")
+                .map(expand_tilde)
+                .or(d.kiro_cli_db_file),
+            sqlite_readonly: env_bool("SQLITE_READONLY", d.sqlite_readonly),
 
             tool_description_max_length: env_parse("TOOL_DESCRIPTION_MAX_LENGTH")
                 .unwrap_or(d.tool_description_max_length),
-            truncation_recovery: env_bool("TRUNCATION_RECOVERY", true),
+            truncation_recovery: env_bool("TRUNCATION_RECOVERY", d.truncation_recovery),
 
             first_token_timeout: env_parse::<f64>("FIRST_TOKEN_TIMEOUT")
                 .map(Duration::from_secs_f64)
@@ -358,13 +380,15 @@ impl Config {
 
             kiro_max_payload_bytes: env_parse("KIRO_MAX_PAYLOAD_BYTES")
                 .unwrap_or(d.kiro_max_payload_bytes),
-            auto_trim_payload: env_bool("AUTO_TRIM_PAYLOAD", false),
+            auto_trim_payload: env_bool("AUTO_TRIM_PAYLOAD", d.auto_trim_payload),
 
-            web_search_enabled: env_bool("WEB_SEARCH_ENABLED", true),
+            web_search_enabled: env_bool("WEB_SEARCH_ENABLED", d.web_search_enabled),
             log_level: env_string("LOG_LEVEL")
                 .map(|s| s.to_ascii_uppercase())
                 .unwrap_or(d.log_level),
-            debug_mode: DebugMode::parse(&env_string("DEBUG_MODE").unwrap_or_default()),
+            debug_mode: env_string("DEBUG_MODE")
+                .map(|raw| DebugMode::parse(&raw))
+                .unwrap_or(d.debug_mode),
             debug_dir: env_string("DEBUG_DIR")
                 .map(PathBuf::from)
                 .unwrap_or(d.debug_dir),

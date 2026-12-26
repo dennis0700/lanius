@@ -38,7 +38,7 @@ plus a systemd unit and an environment file template. See the
 [container guide](docs/container.md).
 
 To build from source, clone this repository and run
-`cargo build --release -p lanius-cli` (Rust 1.89 or later) or
+`cargo build --release -p lanius-cli` (Rust 1.97 or later) or
 `cargo build --release -p lanius-gui` (Rust 1.97 or later).
 
 ## Desktop app
@@ -110,6 +110,14 @@ lanius
 
 It listens on `127.0.0.1:18000` until you press Ctrl-C or it receives
 `SIGTERM`.
+
+The CLI can also read a JSON config file in the same format as the desktop
+app's `config.json`: pass `--config <file>` or set `LANIUS_CONFIG`. You can
+point it at the desktop app's own file. Desktop-only settings such as the
+language are ignored, and environment variables override the file. The MCP
+gateway (`mcp_enabled` and `mcp`) is configured only in this file, see the
+[MCP gateway guide](docs/mcp.md#cli). On Linux and macOS, `kill -HUP <pid>`
+reloads the file without a restart.
 
 ### Commands
 

@@ -10,7 +10,8 @@
 //!
 //! Supported subcommands (see [`Cli`] for the exact flags/args):
 //! - *(no subcommand)* — validate the config and run the gateway in server
-//!   mode ([`serve`]), listening until SIGINT (`Ctrl-C`) or SIGTERM is received.
+//!   mode ([`commands::serve`]), listening until SIGINT (`Ctrl-C`) or
+//!   SIGTERM is received; SIGHUP reloads the configuration in place.
 //! - `replay <raw-stream-file>` — offline-decode a previously captured raw
 //!   upstream byte stream (see [`commands::replay`]), useful for debugging
 //!   the SSE/event parser without hitting the network.
@@ -28,6 +29,10 @@
 //!   a newer build and, unless `--check` is given, download and install it
 //!   in place (see [`commands::update`]).
 //!
+//! Settings come from an optional JSON config file (`--config` /
+//! `LANIUS_CONFIG`, same format as the desktop app's `config.json`, see
+//! [`settings`]) overlaid with environment variables.
+//!
 //! `--help`/`-h` and `--version`/`-V` (plus the `help` subcommand) are
 //! provided automatically by `clap` and exit the process directly (status
 //! `0` on success, status `2` on a usage error such as an unknown
@@ -42,9 +47,9 @@ use std::path::PathBuf;
 
 use anyhow::Result;
 use clap::{CommandFactory, FromArgMatches, Parser, Subcommand};
-use lanius_core::Config;
 
 mod commands;
+mod settings;
 
 /// Top-level CLI definition, parsed from `argv` by [`clap`].
 ///
@@ -58,6 +63,10 @@ mod commands;
 #[derive(Parser)]
 #[command(name = "Lanius", long_about = None)]
 struct Cli {
+    /// JSON config file in the desktop app's `config.json` format; environment
+    /// variables override its values. MCP servers are only read from here.
+    #[arg(long, global = true, env = "LANIUS_CONFIG", value_name = "FILE")]
+    config: Option<PathBuf>,
     #[command(subcommand)]
     command: Option<Command>,
 }
@@ -139,7 +148,7 @@ enum Command {
 ///
 /// Side effects:
 /// - Loads a local `.env` file via `dotenvy` (ignored if absent).
-/// - Builds the [`Config`] from environment variables.
+/// - Builds the settings from the config file (if any) and environment variables.
 /// - Initializes the global `tracing` subscriber.
 /// - `clap` calls [`std::process::exit`] directly for `--help`/`--version`
 ///   (status `0`) and for usage errors such as an unknown subcommand
@@ -147,73 +156,35 @@ enum Command {
 fn main() -> Result<()> {
     let _ = dotenvy::dotenv();
 
-    let config = Config::from_env();
-    init_tracing(&config.log_level);
-
     let cli = Cli::parse_from_env();
+    let settings = settings::load(cli.config.as_deref())?;
+    init_tracing(&settings.gateway.log_level);
+
     match cli.command {
         Some(Command::Replay { file }) => runtime()?.block_on(commands::replay(&file)),
         Some(Command::Probe { prompt, capture }) => {
-            runtime()?.block_on(commands::probe(config, prompt, capture))
+            runtime()?.block_on(commands::probe(settings.gateway, prompt, capture))
         }
-        Some(Command::Usage { json }) => runtime()?.block_on(commands::usage(config, json)),
-        Some(Command::Models { json }) => runtime()?.block_on(commands::models(config, json)),
+        Some(Command::Usage { json }) => {
+            runtime()?.block_on(commands::usage(settings.gateway, json))
+        }
+        Some(Command::Models { json }) => {
+            runtime()?.block_on(commands::models(settings.gateway, json))
+        }
         Some(Command::Update {
             check,
             yes,
             pin_version,
         }) => runtime()?.block_on(commands::update(check, yes, pin_version)),
         None => {
-            config.validate().map_err(|e| anyhow::anyhow!("{e}"))?;
-            print_banner(&config);
-            runtime()?.block_on(serve(config))
+            settings
+                .gateway
+                .validate()
+                .map_err(|e| anyhow::anyhow!("{e}"))?;
+            print_banner(&settings);
+            runtime()?.block_on(commands::serve(settings, cli.config))
         }
     }
-}
-
-/// Runs the gateway in long-lived server mode.
-///
-/// Delegates to [`lanius_core::server::serve`], passing a shutdown future that
-/// resolves when the process receives `Ctrl-C` (SIGINT) or, on Unix, SIGTERM
-/// (what `docker stop` and Kubernetes send), so the gateway can perform a
-/// graceful shutdown instead of being killed abruptly.
-///
-/// Side effects: binds and listens on the configured host/port (network I/O)
-/// until shutdown; blocks the calling task for the lifetime of the server.
-async fn serve(config: Config) -> Result<()> {
-    let shutdown = async {
-        #[cfg(unix)]
-        {
-            use tokio::signal::unix::{SignalKind, signal};
-            match signal(SignalKind::terminate()) {
-                Ok(mut sigterm) => {
-                    tokio::select! {
-                        r = tokio::signal::ctrl_c() => {
-                            if let Err(e) = r {
-                                tracing::error!("failed to listen for shutdown signal: {e}");
-                            }
-                        }
-                        _ = sigterm.recv() => {}
-                    }
-                }
-                Err(e) => {
-                    tracing::error!("failed to listen for SIGTERM: {e}");
-                    if let Err(e) = tokio::signal::ctrl_c().await {
-                        tracing::error!("failed to listen for shutdown signal: {e}");
-                    }
-                }
-            }
-        }
-        #[cfg(not(unix))]
-        if let Err(e) = tokio::signal::ctrl_c().await {
-            tracing::error!("failed to listen for shutdown signal: {e}");
-        }
-        tracing::info!("shutdown signal received");
-    };
-
-    lanius_core::server::serve(config, shutdown)
-        .await
-        .map_err(|e| anyhow::anyhow!("{e}"))
 }
 
 /// Builds a multi-threaded Tokio runtime used to drive the async subcommands
@@ -247,8 +218,9 @@ fn init_tracing(level: &str) {
 
 /// Prints the startup banner shown when the gateway launches in server mode
 /// (no subcommand given): app name/version, listen address, region, debug
-/// mode, and any `EXCLUDED_MODELS` patterns.
-fn print_banner(config: &Config) {
+/// mode, any excluded models, and the MCP gateway when it is enabled.
+fn print_banner(settings: &settings::Settings) {
+    let config = &settings.gateway;
     println!(
         "\n{} v{}\n  listening : http://{}:{}\n  region    : {}\n  debug     : {:?}",
         lanius_core::config::APP_TITLE,
@@ -260,6 +232,12 @@ fn print_banner(config: &Config) {
     );
     if !config.excluded_models.is_empty() {
         println!("  excluded  : {}", config.excluded_models.join(", "));
+    }
+    if settings.mcp_enabled {
+        println!(
+            "  mcp       : /mcp ({} servers)",
+            settings.mcp.servers.len()
+        );
     }
     println!();
 }

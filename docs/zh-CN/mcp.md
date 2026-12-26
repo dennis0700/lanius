@@ -1,8 +1,8 @@
 [English](../mcp.md) | 简体中文
 
-# MCP 网关（桌面应用）
+# MCP 网关
 
-桌面应用可以把你的 MCP 服务器只运行一份，并共享给所有智能体客户端。客户端连接网关端口
+桌面应用和 CLI 可以把你的 MCP 服务器只运行一份，并共享给所有智能体客户端。客户端连接网关端口
 （默认 `18000`）上的 `/mcp`，使用的 API Key 与模型接口相同。代码位于
 `crates/lanius-mcp-gateway`。
 
@@ -14,7 +14,7 @@
 - 支持本地 stdio 服务器、远程 Streamable HTTP 服务器和旧版 HTTP+SSE 服务器，客户端
   看到的始终是 Streamable HTTP 上的普通 JSON。
 
-MCP 只在桌面应用中提供，`lanius-cli` 不提供 `/mcp`。
+下文介绍桌面应用的用法。CLI 的用法见 [CLI](#cli)。
 
 ## 开启
 
@@ -75,6 +75,32 @@ claude mcp add --transport http lanius http://127.0.0.1:18000/mcp \
 新的状态，之后开始的请求都使用它；正在进行的请求（包括流式响应）在旧状态上完成。修改端口
 或局域网访问时，会先绑定新地址再关闭旧地址。如果新地址绑定失败，网关继续在旧地址上运行，
 页面会提供 **重启服务** 作为备用方案。
+
+## CLI
+
+`lanius` 从配置文件（`--config <file>` 或 `LANIUS_CONFIG`）读取 MCP 服务器，文件格式与桌面应用的 `config.json` 相同。可以直接指向桌面应用的配置文件，也可以只写需要的键：
+
+```json
+{
+  "proxy_api_key": "your-client-api-key",
+  "kiro_api_key": "ksk_...",
+  "mcp_enabled": true,
+  "mcp": {
+    "idle_timeout": 600,
+    "servers": {
+      "fetch": { "command": "uvx", "args": ["mcp-server-fetch"] },
+      "files": { "command": "npx", "args": ["-y", "@modelcontextprotocol/server-filesystem", "{project}"], "scope": "project" },
+      "docs": { "url": "https://example.com/mcp", "headers": { "Authorization": "Bearer x" } }
+    }
+  }
+}
+```
+
+服务器字段与桌面应用的编辑器一致：本地命令使用 `command`、`args`、`env`、`cwd`；远程服务器使用 `url`、`transport`（`http` 或 `sse`）和 `headers`；另外还有 `enabled`、`scope`（`shared`、`project` 或 `session`）、`idle_timeout` 和 `cache_lists`。`mcp` 中还可以设置 `session_ttl` 和 `request_timeout`（秒）。`mcp_enabled` 默认为 `false`。
+
+`kill -HUP <pid>` 会重新读取文件，效果与在 MCP 页面中修改相同：未改动的服务器保留其进程和会话。`SIGTERM` 和 Ctrl-C 会在退出前停止所有 MCP 进程。Windows 不支持 SIGHUP。
+
+长期运行的服务器请参考 [systemd 用户服务部署指南](deployment.md)。在容器中运行时，挂载该文件并设置 `LANIUS_CONFIG`，详见 [container.md](container.md#配置文件与-mcp)。MCP 命令（`uvx`、`npx` 等）必须存在于镜像中；默认的 distroless 镜像不包含这些命令，因此只适合远程 `url` 服务器，否则请自行构建镜像。
 
 ## 安全
 

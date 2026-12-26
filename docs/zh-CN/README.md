@@ -19,10 +19,10 @@ lanius-core`）的补充，从更高的层面说明各部分如何协同工作�
 | [model-catalog.md](model-catalog.md) | 模型名称解析/规范化，以及原生 reasoning/thinking 支持 |
 | [truncation.md](truncation.md) | 检测并恢复上游 tool call/内容截断 |
 | [configuration.md](configuration.md) | 所有环境变量、默认值及其作用 |
-| [deployment.md](deployment.md) | 在 Linux 上安装 `lanius-cli` 并以 systemd 服务运行 |
+| [deployment.md](deployment.md) | 把 `lanius-cli` 安装到用户 home 目录并以 systemd 用户服务运行 |
 | [container.md](container.md) | 构建 Docker 镜像并部署到 Kubernetes |
 | [gui.md](gui.md) | `lanius-gui` 桌面应用架构（GPUI Kit UI、控制器、内嵌网关） |
-| [mcp.md](mcp.md) | 桌面应用 MCP 网关：服务器、共享范围、客户端配置、设置热重载 |
+| [mcp.md](mcp.md) | MCP 网关（桌面应用和 CLI）：服务器、共享范围、客户端配置、设置热重载 |
 | [mcp-architecture.md](mcp-architecture.md) | MCP 网关内部实现：slot、会话、传输、重载 |
 | [testing.md](testing.md) | 测试套件的组织方式，以及如何运行和扩展测试 |
 

@@ -1,7 +1,8 @@
 # Example Kubernetes deployment for the Lanius gateway.
 # Build/push the image from the repo's Dockerfile, replace `image:` and the
 # Secret values, then: kubectl apply -f lanius.yaml
-# See docs/container.md for credential options and notes.
+# See docs/container.md for credential options, mounting a config.json
+# (LANIUS_CONFIG) and serving /mcp.
 apiVersion: v1
 kind: Secret
 metadata:

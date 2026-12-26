@@ -2,9 +2,30 @@
 
 # 配置
 
-Lanius 完全通过环境变量进行配置（如果工作目录中存在 `.env` 文件，也会通过 `dotenvy` 自动加载）。`Config::from_env()` 在启动时读取一次环境变量，对于未设置或无法解析的项，回退到 `Config::default()`（无法解析的值会记录一条警告，而不会直接失败）。随后，`Config::validate()` 会在服务器开始处理流量之前运行一次，如果配置不安全或无效则拒绝启动。
+Lanius 通过环境变量进行配置（如果工作目录中存在 `.env` 文件，也会通过 `dotenvy` 自动加载），也可以叠加在[配置文件](#配置文件cli)之上。`Config::from_env()` 在启动时读取一次环境变量，对于未设置或无法解析的项，回退到 `Config::default()`（无法解析的值会记录一条警告，而不会直接失败）。随后，`Config::validate()` 会在服务器开始处理流量之前运行一次，如果配置不安全或无效则拒绝启动。
 
 `crates/lanius-core/src/config.rs` 是所有默认值的唯一事实来源；下表与其保持一致。
+
+## 配置文件（CLI）
+
+`lanius --config <file>`（或 `LANIUS_CONFIG=<file>`）会在读取环境变量之前读取一个与桌面应用 `config.json` 格式相同的 JSON 文件，优先级从低到高为：默认值、文件、环境变量。所有键都是可选的；CLI 不使用的键（`language`、`auto_launch`、`auto_start_server`、`auto_check_updates`、`client_id`）会被忽略，因此可以直接使用桌面应用自己的配置文件。文件无法读取或内容无效时拒绝启动。
+
+| 键 | 环境变量 |
+|---|---|
+| `proxy_api_key` | `PROXY_API_KEY` |
+| `server_host`、`server_port` | `SERVER_HOST`、`SERVER_PORT` |
+| `kiro_region` | `KIRO_REGION` |
+| `vpn_proxy_url` | `VPN_PROXY_URL` |
+| `refresh_token`、`kiro_creds_file`、`kiro_cli_db_file`、`kiro_api_key` | `REFRESH_TOKEN`、`KIRO_CREDS_FILE`、`KIRO_CLI_DB_FILE`、`KIRO_API_KEY` |
+| `first_token_timeout`、`streaming_read_timeout`（秒） | `FIRST_TOKEN_TIMEOUT`、`STREAMING_READ_TIMEOUT` |
+| `truncation_recovery` | `TRUNCATION_RECOVERY` |
+| `log_level`、`debug_mode` | `LOG_LEVEL`、`DEBUG_MODE` |
+| `excluded_models`（数组） | `EXCLUDED_MODELS` |
+| `mcp_enabled`、`mcp` | 无，见 [mcp.md](mcp.md#cli) |
+
+`auth_method`（`refresh_token`、`creds_file`、`cli_db` 或 `api_key`）的行为与桌面应用相同：只使用选中的凭据，`cli_db` 以只读方式打开数据库。未设置 `auth_method` 时，文件中的所有凭据按常规优先级使用。凭据相关的环境变量仍会覆盖文件。
+
+在 Unix 上，`SIGHUP` 会重新读取该文件并在不重启的情况下生效，与桌面应用中修改设置的效果相同。如果新配置无效或新地址无法绑定，会记录错误并继续使用旧配置。进程启动后环境变量不会改变，因此环境变量（包括 `.env` 文件和 systemd 的 `EnvironmentFile`）会一直覆盖文件中的值，修改它们需要重启。`LOG_LEVEL` 只在启动时读取。
 
 ## 服务器
 

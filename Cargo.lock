@@ -4674,16 +4674,19 @@ dependencies = [
 
 [[package]]
 name = "lanius-cli"
-version = "1.0.0"
+version = "1.0.1"
 dependencies = [
  "anyhow",
+ "axum",
  "bytes",
  "clap",
  "dotenvy",
  "futures-util",
  "lanius-core",
+ "lanius-mcp-gateway",
  "reqwest 0.13.5",
  "semver",
+ "serde",
  "serde_json",
  "tokio",
  "tracing",

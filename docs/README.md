@@ -20,10 +20,10 @@ then drill into the topic that matches what you're working on:
 | [model-catalog.md](model-catalog.md) | Model name resolution/normalization and native reasoning/thinking support |
 | [truncation.md](truncation.md) | Detecting and recovering from upstream tool-call/content truncation |
 | [configuration.md](configuration.md) | Every environment variable, its default, and what it controls |
-| [deployment.md](deployment.md) | Installing `lanius-cli` on Linux and running it as a systemd service |
+| [deployment.md](deployment.md) | Installing `lanius-cli` in a user's home directory and running it as a systemd user service |
 | [container.md](container.md) | Building the Docker image and deploying it on Kubernetes |
 | [gui.md](gui.md) | `lanius-gui` desktop app architecture (GPUI Kit UI, controller, embedded gateway) |
-| [mcp.md](mcp.md) | Desktop MCP gateway: servers, scopes, client setup, settings reload |
+| [mcp.md](mcp.md) | MCP gateway (desktop app and CLI): servers, scopes, client setup, settings reload |
 | [mcp-architecture.md](mcp-architecture.md) | MCP gateway internals: slots, sessions, transports, reload |
 | [testing.md](testing.md) | How the test suite is organized and how to run/extend it |
 

@@ -3,30 +3,31 @@ Description=Lanius gateway (OpenAI/Anthropic-compatible bridge for Kiro)
 After=network-online.target
 Wants=network-online.target
 
+# systemd user unit: install to ~/.config/systemd/user/lanius.service and
+# manage with `systemctl --user`. See docs/deployment.md.
+
 [Service]
 Type=simple
-# Adjust to wherever the extracted binary/env file live.
-WorkingDirectory=/opt/lanius
-ExecStart=/opt/lanius/lanius
-EnvironmentFile=/opt/lanius/lanius.env
+ExecStart=%h/.local/bin/lanius --config %h/.config/lanius/config.json
+# `systemctl --user reload lanius` re-reads config.json without dropping
+# connections or MCP sessions. Changes to lanius.env need a restart.
+ExecReload=/bin/kill -HUP $MAINPID
+# Optional overrides; environment variables win over config.json, even after
+# a reload.
+EnvironmentFile=-%h/.config/lanius/lanius.env
+# User services get a minimal PATH. MCP servers started by lanius (uvx, npx,
+# ...) inherit it, so list the directories they live in.
+Environment=PATH=%h/.local/bin:/usr/local/bin:/usr/bin:/bin
+# DEBUG_DIR (default `debug_logs`) is relative to this directory.
+WorkingDirectory=%h/.config/lanius
 Restart=on-failure
 RestartSec=2
-# lanius shuts down gracefully on SIGTERM (systemd's default KillSignal).
+
+# SIGTERM goes to lanius only, which stops its MCP server processes itself;
+# systemd kills anything left after the timeout.
+KillMode=mixed
 TimeoutStopSec=30
-
-# Run as an unprivileged, dedicated service account rather than root.
-# Create it first with: useradd --system --no-create-home --shell /usr/sbin/nologin lanius
-User=lanius
-Group=lanius
-
-# Hardening. Loosen if lanius needs to read credentials/config from paths
-# outside WorkingDirectory (e.g. KIRO_CREDS_FILE / KIRO_CLI_DB_FILE) — add
-# them to ReadWritePaths/ReadOnlyPaths as needed.
 NoNewPrivileges=true
-ProtectSystem=strict
-ProtectHome=true
-PrivateTmp=true
-ReadWritePaths=/opt/lanius
 
 [Install]
-WantedBy=multi-user.target
+WantedBy=default.target

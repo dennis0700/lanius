@@ -11,7 +11,7 @@ Lanius 是一个包含四个 crate 的 Cargo workspace：
 | `lanius-core` | library | 网关本体：HTTP 路由、协议转换、认证、流式解析器、模型目录以及全部业务逻辑。被下面两个二进制程序共同使用。 |
 | `lanius-cli` | binary (`lanius`) | 无界面的服务进程，另外提供 `usage`、`models`、`update` 子命令和 `probe`/`replay` 调试子命令。只是一层薄封装，自身不包含任何协议逻辑。 |
 | `lanius-gui` | binary (`lanius-desktop`) | 桌面应用（GPUI Kit UI），在进程内运行网关，并提供配置、实时日志、模型列表、用量和 MCP 视图。 |
-| `lanius-mcp-gateway` | library | MCP 网关：在 `/mcp` 上把 MCP 服务器（stdio、Streamable HTTP、HTTP+SSE）共享给所有客户端。仅 `lanius-gui` 使用，见 [mcp-architecture.md](mcp-architecture.md)。 |
+| `lanius-mcp-gateway` | library | MCP 网关：在 `/mcp` 上把 MCP 服务器（stdio、Streamable HTTP、HTTP+SSE）共享给所有客户端。由 `lanius-gui` 和 `lanius-cli` 使用，见 [mcp-architecture.md](mcp-architecture.md)。 |
 
 `lanius-core` 被刻意设计为唯一理解 OpenAI/Anthropic/Kiro 协议的地方。两个二进制程序都通过一个小而精心挑选的公共接口调用它（见 `crates/lanius-core/src/lib.rs`）；`lanius-core` 内部的其他内容都是 `pub(crate)`，只能通过各模块自己的门面（facade）访问（例如 `crate::upstream::KiroHttpClient`、`crate::model::ModelResolver`）。
 

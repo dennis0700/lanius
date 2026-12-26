@@ -25,7 +25,7 @@ macOS 应用未经过公证。首次打开时请右键点击应用并选择 **�
 
 Linux 压缩包中是一个可在任意发行版上运行的静态二进制文件，另附 systemd 单元和环境变量文件模板，详见 [systemd 部署指南](docs/zh-CN/deployment.md)。Docker 和 Kubernetes 请参阅 [容器部署指南](docs/zh-CN/container.md)。
 
-从源码构建：克隆本仓库后运行 `cargo build --release -p lanius-cli`（需要 Rust 1.89 或更高版本）或 `cargo build --release -p lanius-gui`（需要 Rust 1.97 或更高版本）。
+从源码构建：克隆本仓库后运行 `cargo build --release -p lanius-cli`（需要 Rust 1.97 或更高版本）或 `cargo build --release -p lanius-gui`（需要 Rust 1.97 或更高版本）。
 
 ## 桌面应用
 
@@ -65,6 +65,8 @@ lanius
 ```
 
 服务监听 `127.0.0.1:18000`，直到你按下 Ctrl-C 或进程收到 `SIGTERM`。
+
+CLI 也可以读取与桌面应用 `config.json` 格式相同的 JSON 配置文件：传入 `--config <file>` 或设置 `LANIUS_CONFIG`，也可以直接指向桌面应用自己的配置文件。界面语言等仅桌面应用使用的设置会被忽略，环境变量优先于文件中的值。MCP 网关（`mcp_enabled` 和 `mcp`）只能在该文件中配置，见 [MCP 网关指南](docs/zh-CN/mcp.md#cli)。在 Linux 和 macOS 上，`kill -HUP <pid>` 会重新读取该文件，无需重启。
 
 ### 命令
 

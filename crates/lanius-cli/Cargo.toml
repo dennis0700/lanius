@@ -1,10 +1,10 @@
 [package]
 name = "lanius-cli"
-version = "1.0.0"
+version = "1.0.1"
 description = "Headless entry point for Lanius (CLI and container use)"
 license = "AGPL-3.0"
 edition = "2024"
-rust-version = "1.89"
+rust-version = "1.97"
 
 [[bin]]
 name = "lanius"
@@ -12,6 +12,9 @@ path = "src/main.rs"
 
 [dependencies]
 lanius-core = { path = "../lanius-core" }
+lanius-mcp-gateway = { path = "../lanius-mcp-gateway" }
+axum = { workspace = true }
+serde = { workspace = true }
 tokio = { workspace = true }
 tracing = { workspace = true }
 tracing-subscriber = { workspace = true }
@@ -21,5 +24,5 @@ serde_json = { workspace = true }
 futures-util = { workspace = true }
 bytes = { workspace = true }
 reqwest = { workspace = true }
-clap = { workspace = true }
+clap = { workspace = true, features = ["env"] }
 semver = { workspace = true }

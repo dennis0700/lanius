@@ -6,8 +6,8 @@ Templates bundled into each Linux release archive
 
 | File | Purpose |
 |---|---|
-| [`systemd/lanius.service`](systemd/lanius.service) | Hardened systemd unit running `/opt/lanius/lanius` as the `lanius` user |
-| [`lanius.env.example`](lanius.env.example) | Template for `/opt/lanius/lanius.env` |
+| [`systemd/lanius.service`](systemd/lanius.service) | systemd user unit running `~/.local/bin/lanius` with `~/.config/lanius/config.json` |
+| [`lanius.env.example`](lanius.env.example) | Template for the optional `~/.config/lanius/lanius.env` overrides |
 
 [`kubernetes/lanius.yaml`](kubernetes/lanius.yaml) is an example Kubernetes
 manifest for the container image built from the repo-root `Dockerfile` (not

@@ -1,8 +1,8 @@
 English | [简体中文](zh-CN/mcp.md)
 
-# MCP gateway (desktop app)
+# MCP gateway
 
-The desktop app can run your MCP servers once and share them with every agent
+The desktop app and the CLI can run your MCP servers once and share them with every agent
 client. Clients connect to `/mcp` on the gateway port (`18000` by default)
 with the same API key they use for the model API. The code lives in
 `crates/lanius-mcp-gateway`.
@@ -18,7 +18,7 @@ The gateway:
 - talks to local stdio servers, remote Streamable HTTP servers and legacy
   HTTP+SSE servers, while clients only see plain JSON over Streamable HTTP.
 
-MCP is only in the desktop app. `lanius-cli` does not serve `/mcp`.
+The sections below describe the desktop app. For the CLI, see [CLI](#cli).
 
 ## Turning it on
 
@@ -89,6 +89,47 @@ in flight, including open streams, finish on the old state. When the port or
 LAN access changes, the new address is bound first and the old one is closed
 after. If the new address cannot be bound, the gateway keeps running on the
 old one and the page offers **Restart server** as a fallback.
+
+## CLI
+
+`lanius` reads MCP servers from its config file (`--config <file>` or
+`LANIUS_CONFIG`), which has the same format as the desktop app's
+`config.json`. You can point it at the desktop app's file, or write one with
+only the keys you need:
+
+```json
+{
+  "proxy_api_key": "your-client-api-key",
+  "kiro_api_key": "ksk_...",
+  "mcp_enabled": true,
+  "mcp": {
+    "idle_timeout": 600,
+    "servers": {
+      "fetch": { "command": "uvx", "args": ["mcp-server-fetch"] },
+      "files": { "command": "npx", "args": ["-y", "@modelcontextprotocol/server-filesystem", "{project}"], "scope": "project" },
+      "docs": { "url": "https://example.com/mcp", "headers": { "Authorization": "Bearer x" } }
+    }
+  }
+}
+```
+
+Server fields match the editor in the desktop app: `command`, `args`, `env`,
+`cwd` for local commands; `url`, `transport` (`http` or `sse`) and `headers`
+for remote servers; plus `enabled`, `scope` (`shared`, `project` or
+`session`), `idle_timeout` and `cache_lists`. The `mcp` block also takes
+`session_ttl` and `request_timeout` (seconds). `mcp_enabled` defaults to
+`false`.
+
+`kill -HUP <pid>` re-reads the file and applies it like a change on the MCP
+page: unchanged servers keep their processes and sessions. `SIGTERM` and
+Ctrl-C stop every MCP process before exiting. SIGHUP is not available on
+Windows.
+
+For a long-running server, see the [systemd user service guide](deployment.md).
+In a container, mount the file and pass `LANIUS_CONFIG`. The MCP commands
+(`uvx`, `npx`, ...) must exist in the image; the default distroless image has
+none, so use it only for remote `url` servers or build your own image. See
+[container.md](container.md#config-file-and-mcp).
 
 ## Security
 

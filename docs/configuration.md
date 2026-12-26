@@ -1,8 +1,8 @@
 # Configuration
 
-Lanius is configured entirely through environment variables (a `.env` file
-in the working directory is also loaded automatically via `dotenvy`, if
-present). `Config::from_env()` reads them once at startup, falling back to
+Lanius is configured through environment variables (a `.env` file in the
+working directory is also loaded automatically via `dotenvy`, if present),
+optionally on top of a [config file](#config-file-cli). `Config::from_env()` reads them once at startup, falling back to
 `Config::default()` for anything unset or unparseable (a warning is logged
 for unparseable values, not a hard failure). `Config::validate()` then runs
 once before the server starts serving traffic and refuses to start on an
@@ -10,6 +10,43 @@ insecure/invalid configuration.
 
 `crates/lanius-core/src/config.rs` is the single source of truth for every
 default; this table mirrors it.
+
+## Config file (CLI)
+
+`lanius --config <file>` (or `LANIUS_CONFIG=<file>`) reads a JSON file in the
+desktop app's `config.json` format before the environment, so precedence is:
+defaults, then the file, then environment variables. Every key is optional,
+and keys the CLI does not use (`language`, `auto_launch`,
+`auto_start_server`, `auto_check_updates`, `client_id`) are ignored, so the
+desktop app's own file works as is. An unreadable or invalid file stops
+startup.
+
+| Key | Environment variable |
+|---|---|
+| `proxy_api_key` | `PROXY_API_KEY` |
+| `server_host`, `server_port` | `SERVER_HOST`, `SERVER_PORT` |
+| `kiro_region` | `KIRO_REGION` |
+| `vpn_proxy_url` | `VPN_PROXY_URL` |
+| `refresh_token`, `kiro_creds_file`, `kiro_cli_db_file`, `kiro_api_key` | `REFRESH_TOKEN`, `KIRO_CREDS_FILE`, `KIRO_CLI_DB_FILE`, `KIRO_API_KEY` |
+| `first_token_timeout`, `streaming_read_timeout` (seconds) | `FIRST_TOKEN_TIMEOUT`, `STREAMING_READ_TIMEOUT` |
+| `truncation_recovery` | `TRUNCATION_RECOVERY` |
+| `log_level`, `debug_mode` | `LOG_LEVEL`, `DEBUG_MODE` |
+| `excluded_models` (array) | `EXCLUDED_MODELS` |
+| `mcp_enabled`, `mcp` | none; see [mcp.md](mcp.md#cli) |
+
+`auth_method` (`refresh_token`, `creds_file`, `cli_db` or `api_key`) works as
+in the desktop app: only the selected credential is used, and `cli_db` opens
+the database read-only. Without `auth_method`, every credential in the file is
+used with the usual priority. Credential environment variables are still
+applied on top.
+
+On Unix, `SIGHUP` re-reads the file and applies it without a restart, like a
+settings change in the desktop app. If the new configuration is invalid or its
+address cannot be bound, the error is logged and the old configuration keeps
+running. The process environment cannot change after startup, so environment
+variables (including a `.env` file or systemd `EnvironmentFile`) keep
+overriding the file; changing them needs a restart. `LOG_LEVEL` is only read
+at startup.
 
 ## Server
 

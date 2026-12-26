@@ -9,7 +9,7 @@ Lanius is a Cargo workspace with four crates:
 | `lanius-core` | library | The gateway itself — HTTP routes, protocol conversion, auth, streaming parser, model catalog, all business logic. Consumed by both binaries below. |
 | `lanius-cli` | binary (`lanius`) | Headless server process, plus `usage`, `models` and `update` subcommands and the `probe`/`replay` debugging subcommands. Thin wrapper: no protocol logic of its own. |
 | `lanius-gui` | binary (`lanius-desktop`) | Desktop app (GPUI Kit UI) that runs the gateway in-process and adds configuration, live logs, model list, usage and MCP views. |
-| `lanius-mcp-gateway` | library | MCP gateway: shares MCP servers (stdio, Streamable HTTP, HTTP+SSE) with every client at `/mcp`. Used by `lanius-gui` only; see [mcp-architecture.md](mcp-architecture.md). |
+| `lanius-mcp-gateway` | library | MCP gateway: shares MCP servers (stdio, Streamable HTTP, HTTP+SSE) with every client at `/mcp`. Used by `lanius-gui` and `lanius-cli`; see [mcp-architecture.md](mcp-architecture.md). |
 
 `lanius-core` is deliberately the only place that understands the OpenAI/
 Anthropic/Kiro protocols. Both binaries call into it through a small,

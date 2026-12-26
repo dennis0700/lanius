@@ -182,8 +182,8 @@ pub async fn run(check_only: bool, assume_yes: bool, pinned_version: Option<Stri
     drop(cleanup);
 
     println!("\nupdated to {target}.");
-    println!("if lanius is running as a systemd service, restart it to use the new binary:");
-    println!("  sudo systemctl restart lanius");
+    println!("if lanius is running as a systemd user service, restart it to use the new binary:");
+    println!("  systemctl --user restart lanius");
     println!(
         "a backup of the previous binary was kept at {}.old",
         exe.display()

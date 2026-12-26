@@ -7,7 +7,7 @@
 //!
 //! The crate has no listener or config file of its own: the Lanius gateway
 //! merges [`router`] into its HTTP server (behind its API-key check), and the
-//! desktop app stores [`Config`] in its settings and applies edits at runtime
+//! desktop app and the CLI store [`Config`] in their settings and apply edits at runtime
 //! with [`Hub::reload`].
 
 mod aggregate;
