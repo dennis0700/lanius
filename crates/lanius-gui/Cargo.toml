@@ -10,6 +10,11 @@ rust-version = "1.97"
 name = "lanius-desktop"
 path = "src/main.rs"
 
+[features]
+# Enables `gpui_kit::driver` in debug builds, for scripted screenshots of
+# the running app (`GPUI_KIT_DRIVER=stdin cargo run --features driver`).
+driver = ["gpui-kit/driver"]
+
 [build-dependencies]
 # Embeds `assets/icon.ico` + version info into `lanius-desktop.exe`; only
 # invoked when the build *target* is Windows (see build.rs), so it's inert

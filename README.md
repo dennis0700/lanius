@@ -231,6 +231,31 @@ URL from the table above and use the client API key as the API key.
   signing key before they are installed. Restart the service afterwards. In a
   container, pull or build a new image instead.
 
+### Upgrading to 1.0.0
+
+Versions before 1.0.0 cannot update themselves to 1.0.0, because the release
+file names changed in 1.0.0. Download 1.0.0 from
+[GitHub Releases](https://github.com/dennis0700/lanius/releases) and install
+it manually once:
+
+- **macOS**: open the `.dmg` and drag Lanius into Applications, replacing
+  the old app.
+- **Windows**: unzip the new zip over the old folder.
+- **CLI**: replace the `lanius` binary with the one from the new archive,
+  then restart the service. See the [systemd guide](docs/deployment.md).
+
+On macOS, 1.0.0 also stores its settings in a new location, so the settings
+are empty after upgrading from an older version. Either enter them again in
+Settings, or quit Lanius and copy the old configuration file to the new
+location:
+
+```sh
+mkdir -p ~/.config/lanius
+cp ~/Library/Application\ Support/lanius/config.json ~/.config/lanius/config.json
+```
+
+From 1.0.0 on, updates work as described above.
+
 ## Documentation
 
 - [Linux with systemd](docs/deployment.md)

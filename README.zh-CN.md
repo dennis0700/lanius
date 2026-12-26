@@ -162,6 +162,23 @@ OpenCode、OpenAI 和 Anthropic SDK 等工具，按上表设置 Base URL，并�
 - **桌面应用**：开启 **自动检查更新** 后，Lanius 每天检查一次更新；也可以随时在设置中点击 **立即检查**。有新版本时，点击设置中的 **更新并重启** 或侧边栏中的版本按钮。在 macOS 上，应用会自动安装并重启；在 Windows 上，会打开发布页面供你下载新的 zip。
 - **CLI**：运行 `lanius update`。安装前会用发布签名密钥校验更新包。安装后请重启服务。在容器中请改为拉取或构建新镜像。
 
+### 升级到 1.0.0
+
+1.0.0 更改了发布文件的命名，所以 1.0.0 之前的版本无法自动更新到 1.0.0。请从 [GitHub Releases](https://github.com/dennis0700/lanius/releases) 下载 1.0.0，手动安装一次：
+
+- **macOS**：打开 `.dmg`，把 Lanius 拖到“应用程序”文件夹，替换旧版本。
+- **Windows**：把新的 zip 解压到原来的文件夹，覆盖旧文件。
+- **CLI**：用新压缩包中的 `lanius` 替换原来的二进制文件，然后重启服务。详见 [systemd 部署指南](docs/zh-CN/deployment.md)。
+
+在 macOS 上，1.0.0 的配置文件位置也变了，所以从旧版本升级后设置会是空的。可以在设置中重新填写，也可以先退出 Lanius，再把旧配置复制到新位置：
+
+```sh
+mkdir -p ~/.config/lanius
+cp ~/Library/Application\ Support/lanius/config.json ~/.config/lanius/config.json
+```
+
+从 1.0.0 开始，更新方式如上所述。
+
 ## 文档
 
 - [Linux systemd 部署](docs/zh-CN/deployment.md)

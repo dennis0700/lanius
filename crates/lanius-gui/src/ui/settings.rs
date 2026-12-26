@@ -366,16 +366,23 @@ fn updates(app: &LaniusApp, cx: &mut Context<LaniusApp>) -> impl IntoElement {
                 .gap_4()
                 .child(
                     v_flex()
+                        .flex_1()
+                        .min_w_0()
                         .gap_1()
-                        .child(muted(
-                            format!(
-                                "{} v{}",
-                                s.t("updateCurrentVersion"),
-                                crate::api::app_version()
-                            ),
-                            cx,
-                        ))
-                        .child(status)
+                        .child(
+                            h_flex()
+                                .flex_wrap()
+                                .gap_x_3()
+                                .child(muted(
+                                    format!(
+                                        "{} v{}",
+                                        s.t("updateCurrentVersion"),
+                                        crate::api::app_version()
+                                    ),
+                                    cx,
+                                ))
+                                .child(status),
+                        )
                         .when(!s.update_error.is_empty() && s.update_available, |this| {
                             this.child(
                                 Button::new("view-release")
