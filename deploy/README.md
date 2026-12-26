@@ -1,7 +1,7 @@
 # Deployment files
 
 Templates bundled into each Linux release archive
-(`lanius-<version>-linux-<arch>.tar.gz`, built by
+(`lanius-cli-<version>-linux-<arch>.tar.gz`, built by
 [`.github/workflows/linux-build.yml`](../.github/workflows/linux-build.yml)):
 
 | File | Purpose |

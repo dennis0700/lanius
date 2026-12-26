@@ -79,7 +79,7 @@ MCP 服务器保存在 `AppConfig::mcp`（`config.json`）中。详见 [mcp.md](
 - `install_update` 会下载并用 `minisign` 验证发布包的签名，把当前的 `Lanius.app` 替换为新版本（会先备份旧版本，如果替换失败会自动回滚），然后关闭嵌入式网关并重新启动进入新版本。
 - 只有 macOS 支持原地安装，所以 `updater.rs` 中的包替换逻辑在 `#[cfg(target_os = "macos")]` 之后。在 Windows 上（发布的是便携 `.zip`，见 `.github/workflows/windows-build.yml`），或者当前运行的 app 不是正常安装的包时（例如仍处于 macOS 的应用程序转移隔离路径中，或其所在目录不可写），`install_update` 会在浏览器中打开该版本的 GitHub 发布页面。
 
-发布包会在 CI 中用 `minisign` 签名（见 `.github/workflows/macos-build.yml` 的 “Sign update archive” 步骤），使用的是 `crates/lanius-core/src/update.rs` 中 `RELEASE_PUBLIC_KEY` 对应私钥（该公钥也同步保存在 `deploy/lanius-release.pub`，供需要手动验证发布包的人使用）。私钥只保存在 `MINISIGN_SECRET_KEY` 这个 GitHub Actions secret 中；生成和配置方法见该 workflow 文件。
+发布包会在 CI 中用 `minisign` 签名（见 `.github/workflows/release.yml` 的 “Sign update archives” 步骤），使用的是 `crates/lanius-core/src/update.rs` 中 `RELEASE_PUBLIC_KEY` 对应私钥（该公钥也同步保存在 `deploy/lanius-release.pub`，供需要手动验证发布包的人使用）。私钥只保存在 `MINISIGN_SECRET_KEY` 这个 GitHub Actions secret 中；生成和配置方法见该 workflow 文件。
 
 桌面应用和 CLI 在同一个仓库中分别发布。桌面版的 tag 为 `desktop-vX.Y.Z`，必须与 `crates/lanius-gui/Cargo.toml` 的版本一致；CLI 的 tag 为 `cli-vX.Y.Z`，必须与 `crates/lanius-cli/Cargo.toml` 一致（由 `.github/workflows/release.yml` 检查）。两个更新器都只查找带自己前缀的发布（`lanius_core::update` 中的 `DESKTOP_TAG_PREFIX`/`CLI_TAG_PREFIX`），所以发布其中一个不会提示另一个的用户更新。
 

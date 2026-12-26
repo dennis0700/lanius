@@ -1,12 +1,13 @@
-name: Windows Build
+name: Windows Build (Desktop)
 
-# Tagged releases run this via release.yml, after CI passes.
+# Builds the desktop app's portable zip and uploads it as a workflow
+# artifact. Tagged releases call this from release.yml, which publishes it.
 on:
   workflow_call: {}
   workflow_dispatch: {}
 
 permissions:
-  contents: write
+  contents: read
 
 env:
   APP_NAME: Lanius
@@ -21,7 +22,7 @@ env:
 
 jobs:
   build-windows-x64:
-    name: Build Windows (x64)
+    name: Build Desktop (windows-x64)
     runs-on: windows-latest
 
     defaults:
@@ -45,12 +46,8 @@ jobs:
       - name: Determine version
         id: version
         run: |
-          if [[ "${GITHUB_REF_TYPE}" == "tag" ]]; then
-            VERSION="${GITHUB_REF_NAME#desktop-v}"
-          else
-            VERSION=$(grep -m1 '^version' crates/lanius-gui/Cargo.toml | sed -E 's/version = "(.*)"/\1/')
-          fi
-          echo "version=${VERSION}" >> "$GITHUB_OUTPUT"
+          VERSION=$(grep -m1 '^version' crates/lanius-gui/Cargo.toml | sed -E 's/version = "(.*)"/\1/')
+          echo "name=lanius-desktop-${VERSION}-windows-x64" >> "$GITHUB_OUTPUT"
 
       - name: Build release binary
         run: cargo build --release -p lanius-gui --target ${{ env.TARGET }}
@@ -62,26 +59,15 @@ jobs:
       - name: Package zip
         run: |
           set -euo pipefail
-          VERSION="${{ steps.version.outputs.version }}"
-          ZIP_NAME="${APP_NAME}-${VERSION}-windows-x64.zip"
           STAGING="dist/${APP_NAME}"
           mkdir -p "${STAGING}"
           cp "target/${TARGET}/release/${BIN_NAME}.exe" "${STAGING}/"
           cp LICENSE "${STAGING}/LICENSE.txt"
-          (cd dist && 7z a -tzip "${ZIP_NAME}" "${APP_NAME}" > /dev/null)
-
-          echo "zip_path=dist/${ZIP_NAME}" >> "$GITHUB_ENV"
-          echo "zip_name=${ZIP_NAME}" >> "$GITHUB_ENV"
+          (cd dist && 7z a -tzip "${{ steps.version.outputs.name }}.zip" "${APP_NAME}" > /dev/null)
 
       - name: Upload artifact
         uses: actions/upload-artifact@v7
         with:
-          name: ${{ env.zip_name }}
-          path: ${{ env.zip_path }}
-
-      - name: Upload to GitHub Release
-        if: github.ref_type == 'tag'
-        uses: softprops/action-gh-release@v3
-        with:
-          name: Lanius Desktop ${{ steps.version.outputs.version }}
-          files: ${{ env.zip_path }}
+          name: ${{ steps.version.outputs.name }}
+          path: dist/${{ steps.version.outputs.name }}.zip
+          if-no-files-found: error

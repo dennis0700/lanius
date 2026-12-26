@@ -25,9 +25,9 @@ Download a release from
 
 | Platform | File |
 |---|---|
-| macOS (Apple Silicon) | `Lanius-<version>-arm64.dmg` |
-| Windows (x64) | `Lanius-<version>-windows-x64.zip` (portable, unzip anywhere and run `lanius-desktop.exe`) |
-| Linux CLI (x86_64 / arm64) | `lanius-<version>-linux-amd64.tar.gz` / `lanius-<version>-linux-arm64.tar.gz` |
+| macOS (Apple Silicon) | `lanius-desktop-<version>-macos-arm64.dmg` |
+| Windows (x64) | `lanius-desktop-<version>-windows-x64.zip` (portable, unzip anywhere and run `lanius-desktop.exe`) |
+| Linux CLI (x86_64 / arm64) | `lanius-cli-<version>-linux-x64.tar.gz` / `lanius-cli-<version>-linux-arm64.tar.gz` |
 
 The macOS app is not notarized. The first time, right-click it and choose
 **Open**, or run `xattr -dr com.apple.quarantine /Applications/Lanius.app`.

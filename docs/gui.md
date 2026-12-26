@@ -155,7 +155,7 @@ the only call sites:
   page in a browser instead.
 
 Release archives are signed with `minisign` in CI (see
-`.github/workflows/macos-build.yml`'s "Sign update archive" step) against
+`.github/workflows/release.yml`'s "Sign update archives" step) against
 the private half of the key in `crates/lanius-core/src/update.rs`'s
 `RELEASE_PUBLIC_KEY` (mirrored in `deploy/lanius-release.pub` for anyone
 who wants to verify a release manually). The private key lives only in the

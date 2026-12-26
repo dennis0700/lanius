@@ -82,15 +82,15 @@ pub enum UpdaterError {
 /// naming produced by the release workflows, or `None` if this build has
 /// no published asset:
 /// - macOS: `.github/workflows/macos-build.yml`'s
-///   `Lanius-{version}-arm64.app.tar.gz` (downloaded and installed in place);
+///   `lanius-desktop-{version}-macos-arm64.app.tar.gz` (downloaded and installed in place);
 /// - Windows: `.github/workflows/windows-build.yml`'s
-///   `Lanius-{version}-windows-x64.zip` (used only to detect that a Windows
+///   `lanius-desktop-{version}-windows-x64.zip` (used only to detect that a Windows
 ///   build exists for that release; see the module docs).
 fn asset_name(version: &semver::Version) -> Option<String> {
     if cfg!(all(target_os = "macos", target_arch = "aarch64")) {
-        Some(format!("Lanius-{version}-arm64.app.tar.gz"))
+        Some(format!("lanius-desktop-{version}-macos-arm64.app.tar.gz"))
     } else if cfg!(all(target_os = "windows", target_arch = "x86_64")) {
-        Some(format!("Lanius-{version}-windows-x64.zip"))
+        Some(format!("lanius-desktop-{version}-windows-x64.zip"))
     } else {
         None
     }
@@ -467,9 +467,9 @@ mod asset_name_tests {
     fn asset_name_matches_release_workflow_naming() {
         let version = semver::Version::new(1, 2, 3);
         let expected = if cfg!(all(target_os = "macos", target_arch = "aarch64")) {
-            Some("Lanius-1.2.3-arm64.app.tar.gz")
+            Some("lanius-desktop-1.2.3-macos-arm64.app.tar.gz")
         } else if cfg!(all(target_os = "windows", target_arch = "x86_64")) {
-            Some("Lanius-1.2.3-windows-x64.zip")
+            Some("lanius-desktop-1.2.3-windows-x64.zip")
         } else {
             None
         };

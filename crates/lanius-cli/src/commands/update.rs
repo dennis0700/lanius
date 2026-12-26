@@ -19,20 +19,26 @@ use std::path::{Path, PathBuf};
 use anyhow::{Context, Result, bail};
 use lanius_core::update::{CLI_TAG_PREFIX, UpdateError, Updater, extract_tar_gz, is_newer};
 
-/// Platform asset suffix used in release file names (see the `asset_suffix`
-/// values in `.github/workflows/linux-build.yml`), or `None` if this build
-/// isn't one `lanius-cli` publishes prebuilt archives for.
-fn asset_suffix() -> Option<&'static str> {
+/// Platform part of release file names (see the `arch` values in
+/// `.github/workflows/linux-build.yml`), or `None` if this build isn't one
+/// `lanius-cli` publishes prebuilt archives for.
+fn platform() -> Option<&'static str> {
     if !cfg!(target_os = "linux") {
         return None;
     }
     if cfg!(target_arch = "x86_64") {
-        Some("linux-amd64")
+        Some("linux-x64")
     } else if cfg!(target_arch = "aarch64") {
         Some("linux-arm64")
     } else {
         None
     }
+}
+
+/// Release archive name for `version` on `platform`, matching the naming
+/// produced by `.github/workflows/linux-build.yml`.
+fn asset_name(version: &semver::Version, platform: &str) -> String {
+    format!("lanius-cli-{version}-{platform}.tar.gz")
 }
 
 /// Best-effort detection of running inside a container, where "replace the
@@ -64,7 +70,7 @@ pub async fn run(check_only: bool, assume_yes: bool, pinned_version: Option<Stri
         );
     }
 
-    let Some(suffix) = asset_suffix() else {
+    let Some(platform) = platform() else {
         bail!(
             "self-update isn't available for this platform/build; download a release manually \
              from https://github.com/{}/releases",
@@ -114,7 +120,7 @@ pub async fn run(check_only: bool, assume_yes: bool, pinned_version: Option<Stri
         return Ok(());
     }
 
-    let asset_name = format!("lanius-{}-{suffix}.tar.gz", target);
+    let asset_name = asset_name(&target, platform);
     let asset = release
         .asset(&asset_name)
         .cloned()
@@ -318,5 +324,19 @@ impl lanius_core::update::ProgressSink for StdoutProgress {
 impl StdoutProgress {
     fn finish(&self) {
         println!();
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::asset_name;
+
+    #[test]
+    fn asset_name_matches_release_workflow_naming() {
+        let version = semver::Version::new(1, 2, 3);
+        assert_eq!(
+            asset_name(&version, "linux-x64"),
+            "lanius-cli-1.2.3-linux-x64.tar.gz"
+        );
     }
 }

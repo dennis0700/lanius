@@ -17,9 +17,9 @@ Lanius 有两种形式：
 
 | 平台 | 文件 |
 |---|---|
-| macOS（Apple Silicon） | `Lanius-<version>-arm64.dmg` |
-| Windows（x64） | `Lanius-<version>-windows-x64.zip`（便携版，解压到任意位置后运行 `lanius-desktop.exe`） |
-| Linux CLI（x86_64 / arm64） | `lanius-<version>-linux-amd64.tar.gz` / `lanius-<version>-linux-arm64.tar.gz` |
+| macOS（Apple Silicon） | `lanius-desktop-<version>-macos-arm64.dmg` |
+| Windows（x64） | `lanius-desktop-<version>-windows-x64.zip`（便携版，解压到任意位置后运行 `lanius-desktop.exe`） |
+| Linux CLI（x86_64 / arm64） | `lanius-cli-<version>-linux-x64.tar.gz` / `lanius-cli-<version>-linux-arm64.tar.gz` |
 
 macOS 应用未经过公证。首次打开时请右键点击应用并选择 **打开**，或者运行 `xattr -dr com.apple.quarantine /Applications/Lanius.app`。
 

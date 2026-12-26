@@ -1,8 +1,8 @@
 name: CI
 
-# Lint + test on every PR and push to main, on both desktop platforms, so a
-# platform-specific change (e.g. Windows support) can't silently break the
-# other platform's build. The release workflows only run on tags.
+# Lint + test on every PR and push to main. The desktop app is checked on
+# macOS and Windows, the CLI (and the core it shares) on Linux, so a
+# platform-specific change can't silently break another platform's build.
 
 on:
   pull_request:
@@ -18,17 +18,25 @@ on:
       - "*.png"
   workflow_dispatch: {}
   # Called by release.yml so a tag only publishes once CI passes.
-  workflow_call: {}
+  workflow_call:
+    inputs:
+      scope:
+        description: "`cli` checks only the Linux CLI; anything else checks everything."
+        type: string
+        default: all
 
 permissions:
   contents: read
 
 concurrency:
-  group: ci-${{ github.ref }}
+  group: ci-${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: true
 
 env:
   CARGO_TERM_COLOR: always
+  # Debug info is the bulk of the test build's link time and cache size;
+  # line tables still give file:line in panic backtraces.
+  CARGO_PROFILE_DEV_DEBUG: line-tables-only
   # aws-lc-sys (rustls' crypto backend) needs NASM on Windows x86_64; use its
   # bundled prebuilt NASM instead of installing one on the runner.
   AWS_LC_SYS_PREBUILT_NASM: "1"
@@ -56,8 +64,27 @@ jobs:
       # database; fails on any known vulnerability.
       - run: cargo audit
 
-  check:
-    name: clippy + test (${{ matrix.os }})
+  cli:
+    name: CLI clippy + test (linux)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          components: clippy
+
+      - uses: Swatinem/rust-cache@v2
+
+      - name: Clippy
+        run: cargo clippy -p lanius-core -p lanius-cli --all-targets -- -D warnings
+
+      - name: Test
+        run: cargo test -p lanius-core -p lanius-cli
+
+  desktop:
+    name: Desktop clippy + test (${{ matrix.os }})
+    if: inputs.scope != 'cli'
     runs-on: ${{ matrix.os }}
     strategy:
       fail-fast: false

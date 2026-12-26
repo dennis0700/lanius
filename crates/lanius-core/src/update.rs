@@ -378,7 +378,7 @@ impl Updater {
     /// # async fn example() -> Result<(), Box<dyn std::error::Error>> {
     /// let updater = Updater::new(CLI_TAG_PREFIX, "lanius-cli/1.0.0", None)?;
     /// let release = updater.latest_release().await?;
-    /// if let Some(asset) = release.asset("lanius-linux-amd64.tar.gz") {
+    /// if let Some(asset) = release.asset("lanius-cli-1.0.0-linux-x64.tar.gz") {
     ///     let dest = Path::new("/tmp/lanius.tar.gz");
     ///     updater.download_verified(&release, asset, dest, &mut NoProgress).await?;
     /// }
@@ -598,7 +598,7 @@ mod tests {
             &kp.sk,
             &kp.pk,
             &asset_bytes,
-            "file:lanius-1.0.0-linux-amd64.tar.gz",
+            "file:lanius-cli-1.0.0-linux-x64.tar.gz",
         );
 
         let server = spawn_test_server(
@@ -609,20 +609,20 @@ mod tests {
                 "draft": false,
                 "assets": [
                     {
-                        "name": "lanius-1.0.0-linux-amd64.tar.gz",
+                        "name": "lanius-cli-1.0.0-linux-x64.tar.gz",
                         "size": asset_bytes.len(),
-                        "browser_download_url": "http://placeholder/assets/lanius-1.0.0-linux-amd64.tar.gz",
+                        "browser_download_url": "http://placeholder/assets/lanius-cli-1.0.0-linux-x64.tar.gz",
                     },
                     {
-                        "name": "lanius-1.0.0-linux-amd64.tar.gz.minisig",
+                        "name": "lanius-cli-1.0.0-linux-x64.tar.gz.minisig",
                         "size": sig.len(),
-                        "browser_download_url": "http://placeholder/assets/lanius-1.0.0-linux-amd64.tar.gz.minisig",
+                        "browser_download_url": "http://placeholder/assets/lanius-cli-1.0.0-linux-x64.tar.gz.minisig",
                     },
                 ],
             }),
             vec![
-                ("lanius-1.0.0-linux-amd64.tar.gz", asset_bytes.clone()),
-                ("lanius-1.0.0-linux-amd64.tar.gz.minisig", sig.into_bytes()),
+                ("lanius-cli-1.0.0-linux-x64.tar.gz", asset_bytes.clone()),
+                ("lanius-cli-1.0.0-linux-x64.tar.gz.minisig", sig.into_bytes()),
             ],
         )
         .await;
@@ -640,7 +640,7 @@ mod tests {
         let release = updater.latest_release().await.unwrap();
         assert_eq!(release.version().unwrap(), semver::Version::new(1, 0, 0));
         assert!(!release.prerelease);
-        assert!(release.asset("lanius-1.0.0-linux-amd64.tar.gz").is_some());
+        assert!(release.asset("lanius-cli-1.0.0-linux-x64.tar.gz").is_some());
     }
 
     #[tokio::test]

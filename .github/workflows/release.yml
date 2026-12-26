@@ -1,12 +1,15 @@
 name: Release
 
-# Single entry point for tagged releases: the full CI suite must pass before
-# any platform build runs or uploads to the GitHub Release.
+# Single entry point for tagged releases. The platform builds run alongside
+# CI; the GitHub Release is only created once both have passed, so a failed
+# check never leaves a half-published release behind.
 #
 # The CLI and the desktop app are released independently:
-# - `cli-vX.Y.Z` builds the Linux `lanius` archives (crates/lanius-cli).
+# - `cli-vX.Y.Z` builds the Linux CLI archives (crates/lanius-cli).
 # - `desktop-vX.Y.Z` builds the macOS and Windows apps (crates/lanius-gui).
 # The tag's version must match that crate's Cargo.toml `version`.
+#
+# Asset names follow `lanius-<cli|desktop>-<version>-<os>-<arch>.<ext>`.
 
 on:
   push:
@@ -15,7 +18,7 @@ on:
       - "desktop-v*.*.*"
 
 permissions:
-  contents: write
+  contents: read
 
 concurrency:
   group: release-${{ github.ref }}
@@ -27,6 +30,7 @@ jobs:
     runs-on: ubuntu-latest
     outputs:
       product: ${{ steps.check.outputs.product }}
+      version: ${{ steps.check.outputs.version }}
     steps:
       - uses: actions/checkout@v7
       - id: check
@@ -44,27 +48,117 @@ jobs:
             exit 1
           fi
           echo "product=${PRODUCT}" >> "$GITHUB_OUTPUT"
+          echo "version=${VERSION}" >> "$GITHUB_OUTPUT"
 
   ci:
     needs: check-version
     uses: ./.github/workflows/ci.yml
-    permissions:
-      contents: read
+    with:
+      scope: ${{ needs.check-version.outputs.product }}
 
   linux:
-    needs: [check-version, ci]
+    needs: check-version
     if: needs.check-version.outputs.product == 'cli'
     uses: ./.github/workflows/linux-build.yml
-    secrets: inherit
 
   macos:
-    needs: [check-version, ci]
+    needs: check-version
     if: needs.check-version.outputs.product == 'desktop'
     uses: ./.github/workflows/macos-build.yml
-    secrets: inherit
 
   windows:
-    needs: [check-version, ci]
+    needs: check-version
     if: needs.check-version.outputs.product == 'desktop'
     uses: ./.github/workflows/windows-build.yml
-    secrets: inherit
+
+  publish:
+    name: Publish GitHub Release
+    needs: [check-version, ci, linux, macos, windows]
+    # The skipped platform builds (e.g. linux on a desktop tag) would
+    # otherwise skip this job too; require everything else to have passed.
+    if: >-
+      !cancelled()
+      && needs.ci.result == 'success'
+      && !contains(needs.*.result, 'failure')
+      && !contains(needs.*.result, 'cancelled')
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    env:
+      PRODUCT: ${{ needs.check-version.outputs.product }}
+      VERSION: ${{ needs.check-version.outputs.version }}
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Download build artifacts
+        uses: actions/download-artifact@v8
+        with:
+          pattern: lanius-${{ needs.check-version.outputs.product }}-*
+          path: dist
+          merge-multiple: true
+
+      # Both updaters (`lanius update` and the desktop app) refuse to trust
+      # a downloaded `.tar.gz` without a matching `<asset>.minisig` from
+      # RELEASE_PUBLIC_KEY (crates/lanius-core/src/update.rs). The private
+      # half of that keypair lives only in the `MINISIGN_SECRET_KEY` secret.
+      - name: Sign update archives
+        env:
+          MINISIGN_SECRET_KEY: ${{ secrets.MINISIGN_SECRET_KEY }}
+        run: |
+          set -euo pipefail
+          if [ -z "${MINISIGN_SECRET_KEY:-}" ]; then
+            echo "::error::MINISIGN_SECRET_KEY is not set; the updaters would refuse an unsigned release."
+            exit 1
+          fi
+
+          cargo install rsign2 --locked --quiet
+
+          umask 077
+          KEY_FILE="${RUNNER_TEMP}/minisign.key"
+          printf '%s' "$MINISIGN_SECRET_KEY" > "$KEY_FILE"
+          PUBLIC_KEY=$(grep -o 'RELEASE_PUBLIC_KEY: &str = "[^"]*"' crates/lanius-core/src/update.rs | sed -E 's/.*"(.*)"/\1/')
+
+          for ARCHIVE in dist/*.tar.gz; do
+            NAME=$(basename "$ARCHIVE")
+            # The trusted comment binds the signature to this exact asset
+            # name; `Updater::download_verified` rejects any other comment.
+            rsign sign -W -s "$KEY_FILE" -t "file:${NAME}" -x "${ARCHIVE}.minisig" "${ARCHIVE}" </dev/null
+            rsign verify -P "$PUBLIC_KEY" -x "${ARCHIVE}.minisig" "${ARCHIVE}"
+          done
+          rm -f "$KEY_FILE"
+          ls -l dist
+
+      - name: Write release notes
+        run: |
+          set -euo pipefail
+          if [ "$PRODUCT" = cli ]; then
+            cat > notes.md <<EOF
+          Lanius CLI (headless server for Linux). Static binary, runs on any distribution.
+
+          | File | Platform |
+          |---|---|
+          | \`lanius-cli-${VERSION}-linux-x64.tar.gz\` | Linux x86_64 |
+          | \`lanius-cli-${VERSION}-linux-arm64.tar.gz\` | Linux arm64 |
+
+          \`.minisig\` files are signatures used by \`lanius update\`.
+          EOF
+          else
+            cat > notes.md <<EOF
+          Lanius Desktop app.
+
+          | File | Platform |
+          |---|---|
+          | \`lanius-desktop-${VERSION}-macos-arm64.dmg\` | macOS (Apple Silicon), installer |
+          | \`lanius-desktop-${VERSION}-windows-x64.zip\` | Windows x64, portable |
+
+          \`lanius-desktop-${VERSION}-macos-arm64.app.tar.gz\` and its \`.minisig\` are used by the in-app updater; you don't need to download them.
+          EOF
+          fi
+
+      - name: Create GitHub Release
+        uses: softprops/action-gh-release@v3
+        with:
+          name: Lanius ${{ needs.check-version.outputs.product == 'cli' && 'CLI' || 'Desktop' }} ${{ needs.check-version.outputs.version }}
+          body_path: notes.md
+          files: dist/*
+          fail_on_unmatched_files: true

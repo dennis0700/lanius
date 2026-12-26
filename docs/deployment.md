@@ -33,12 +33,12 @@ fully static musl binary for each `cli-vX.Y.Z` tag. It has no runtime dependenci
 ```sh
 VERSION=1.0.0   # the CLI release you want, without the "cli-v" prefix
 case "$(uname -m)" in
-  x86_64)        ARCH=amd64 ;;
+  x86_64)        ARCH=x64 ;;
   aarch64|arm64) ARCH=arm64 ;;
   *) echo "unsupported architecture: $(uname -m)"; exit 1 ;;
 esac
 
-NAME="lanius-${VERSION}-linux-${ARCH}"
+NAME="lanius-cli-${VERSION}-linux-${ARCH}"
 curl -fLO "https://github.com/dennis0700/lanius/releases/download/cli-v${VERSION}/${NAME}.tar.gz"
 tar xzf "${NAME}.tar.gz"
 cd "${NAME}"    # contains: lanius, lanius.service, lanius.env.example
