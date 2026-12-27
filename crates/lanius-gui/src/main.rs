@@ -229,13 +229,13 @@ impl Shell {
                     Theme::sync_system_appearance(Some(window), cx)
                 })
                 .detach();
+            // Veto the native close and remove the window the way `Shell::hide`
+            // does. If AppKit closes it, the resign-key callback it queues
+            // runs after GPUI has already dropped the window and logs
+            // "handling active status change ...: window not found".
             window.on_window_should_close(cx, |_, cx| {
-                cx.defer(|cx| {
-                    cx.global_mut::<Shell>().window = None;
-                    #[cfg(target_os = "macos")]
-                    macos::set_dock_visible(false);
-                });
-                true
+                cx.defer(Shell::hide);
+                false
             });
             cx.new(|cx| LaniusApp::new(ui, controller, handle, window, cx))
         });
